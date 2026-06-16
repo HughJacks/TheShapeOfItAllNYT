@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Shape of It All</title>
+  <meta name="description" content="We keep drawing straight lines through a world that loops and spirals." />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    @font-face {
+      font-family: 'NYT Imperial';
+      src: url('NYT fonts/NYTImperialRegular.otf') format('opentype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'NYT Imperial';
+      src: url('NYT fonts/NYTImperialBold.otf') format('opentype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'NYT Imperial';
+      src: url('NYT fonts/NYTImperialItalic.otf') format('opentype');
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'NYT Cheltenham Condensed';
+      src: url('NYT fonts/NYTCheltenhamCondBold.otf') format('opentype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'NYT Franklin';
+      src: url('NYT fonts/NYTFranklinLight.otf') format('opentype');
+      font-weight: 300;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'NYT Franklin';
+      src: url('NYT fonts/NYTFranklinMedium.otf') format('opentype');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #000000;
+      --ink: #f5f5f5;
+      --ink-dim: rgba(245, 245, 245, 0.78);
+      --ink-faint: rgba(245, 245, 245, 0.48);
+      --accent: #5b8cff;
+      --serif: 'NYT Imperial', Georgia, 'Times New Roman', serif;
+      --display: 'NYT Cheltenham Condensed', Georgia, 'Times New Roman', serif;
+      --sans: 'NYT Franklin', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      --col: 640px;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-snap-type: y mandatory;
+    }
+
+    html, body {
+      width: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--serif);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---- fixed full-screen line animation behind everything ---- */
+    #stage-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      background-color: #000000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s linear;
+    }
+
+    #line-gradient {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 34vh;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 0.72) 42%, rgba(0, 0, 0, 0) 100%);
+    }
+
+    #c {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 6;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    /* gradient scrims that keep type legible over the moving line */
+    .scrim {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 28vh;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .scrim.top    { top: 0;    background: linear-gradient(to bottom, rgba(0,0,0,0.85), rgba(0,0,0,0)); }
+    .scrim.bottom { bottom: 0; background: linear-gradient(to top,    rgba(0,0,0,0.85), rgba(0,0,0,0)); }
+
+    /* reading progress bar */
+    #progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 7;
+      transition: background 0.4s linear;
+    }
+
+    /* ---- content layer ---- */
+    main {
+      position: relative;
+      z-index: 4;
+    }
+
+    section { position: relative; }
+
+    /* every narrative beat is a full-viewport snap page */
+    .page {
+      height: 100vh;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .wrap {
+      max-width: var(--col);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* TITLE SCREEN */
+    .title-screen {
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      text-align: left;
+    }
+    .title-screen h1 {
+      font-family: var(--display);
+      font-size: clamp(40px, 8vw, 86px);
+      line-height: 1.02;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin-bottom: 24px;
+    }
+    .title-screen .byline {
+      margin-bottom: 0;
+    }
+    .title-screen .scroll-cue {
+      width: 100%;
+      margin-top: 64px;
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      text-align: center;
+      animation: bob 2.4s ease-in-out infinite;
+    }
+    .title-screen .scroll-cue::after {
+      content: '';
+      display: block;
+      width: 1px;
+      height: 34px;
+      margin: 12px auto 0;
+      background: linear-gradient(var(--ink-faint), transparent);
+    }
+
+    /* OPENING — line introduction */
+    .opening {
+      align-items: center;
+      padding: 0 0 24vh;
+    }
+    .opening .wrap {
+      max-width: 440px;
+    }
+    .opening .lede {
+      font-size: clamp(15px, 1.3vw, 17px);
+      line-height: 1.55;
+      font-weight: 400;
+      color: #ffffff;
+      text-shadow: 0 1px 18px rgba(0, 0, 0, 0.55);
+    }
+    .opening .lede .mark {
+      color: #d6a82c;
+    }
+    .opening .lede .mark.blue { color: #5b8cff; }
+    .opening .lede .mark.red  { color: #e5484d; }
+    .opening .lede + .lede { margin-top: 1.1em; }
+
+    .byline {
+      font-family: var(--sans);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: var(--ink-faint);
+      text-transform: uppercase;
+      margin-bottom: 48px;
+    }
+    .byline span { color: var(--ink-dim); }
+
+    .scroll-cue {
+      width: 100%;
+      margin-top: 64px;
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      text-align: center;
+      animation: bob 2.4s ease-in-out infinite;
+    }
+    .scroll-cue::after { content: ''; display: block; width: 1px; height: 34px; margin: 12px auto 0; background: linear-gradient(var(--ink-faint), transparent); }
+    @keyframes bob { 0%,100% { transform: translateY(0); opacity: 0.7; } 50% { transform: translateY(6px); opacity: 1; } }
+
+  </style>
+</head>
+<body>
+  <div id="stage-bg" aria-hidden="true"></div>
+  <div id="line-gradient" aria-hidden="true"></div>
+  <div class="scrim top"></div>
+  <div class="scrim bottom"></div>
+  <div id="progress"></div>
+
+  <main>
+    <section class="page title-screen" data-phase="-1">
+      <div class="wrap">
+        <h1>The Shape<br />of it All</h1>
+        <p class="byline">By <span>Giorgia Lupi</span> &nbsp;&middot;&nbsp; June 15, 2026</p>
+        <p class="scroll-cue">Scroll</p>
+      </div>
+    </section>
+
+    <section class="page opening" data-phase="0" data-bg="BAL_7245233 1.png" data-tick="1922">
+      <div class="wrap">
+        <p class="lede">In <span class="mark">October 1922</span>, my grandmother was 25 years old and living in Italy. Integer a leo sit amet ipsum sollicitudin mattis ut ut velit. Maecenas ipsum diam, fermentum vel purus nec, sagittis scelerisque risus. Nunc faucibus porttitor leo ac porttitor. Morbi commodo pharetra mi semper ultrices. Pellentesque porta massa vitae orci elementum, sit amet condimentum lorem tempor.</p>
+      </div>
+    </section>
+
+    <section class="page opening" data-phase="0" data-bg="head.png" data-tick="1943">
+      <div class="wrap">
+        <p class="lede">By <span class="mark">October 1943</span>, my grandmother was 46. Mussolini had fallen that summer, the Allies were pushing up the peninsula, and for the first time in two decades Italians could imagine a country without fascism &mdash; a frightening, hopeful, extraordinary time to be alive.</p>
+      </div>
+    </section>
+
+    <section class="page opening" data-phase="0" data-tick="2008,2012,2016">
+      <div class="wrap">
+        <p class="lede">More than 60 years later, in <span class="mark">2012</span>, I moved to the US during the <span class="mark blue">Obama</span> administration, hopeful about lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer a leo sit amet ipsum sollicitudin mattis ut ut velit. Maecenas ipsum diam, fermentum vel purus nec, sagittis scelerisque risus.</p>
+        <p class="lede">Then, in <span class="mark red">2016</span>, Donald Trump was elected. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+      </div>
+    </section>
+
+    <section class="page opening" data-phase="0" data-tick="2026">
+      <div class="wrap">
+        <p class="lede">On <span class="mark">September 19, 2026</span>, I became a citizen of the United States of America &mdash; during the country&rsquo;s 250th anniversary, after 14 years here. I moved to America in 2012, during Obama&rsquo;s presidency, wanting to build a life in a country I admired. At the moment, I am trying to understand what is happening to the democracy I just joined, and &mdash; like many of us &mdash; am overwhelmed by the daily accumulation of headlines: threats, executive orders, firings, reversals.</p>
+        <p class="lede">When I reflect on my own experience of becoming a citizen this past year, I have to be honest about what prompted it: I wanted citizenship primarily because it feels uncomfortable not to have one right now, which is not why I came to America in the first place. It has been a personal shift &mdash; from coming here to build a life in a country I admired, to needing more formal legal protection to feel secure &mdash; a shift that made me want to investigate our collective experience living in America today.</p>
+      </div>
+    </section>
+
+    <section class="page opening" data-phase="0" data-tick="1776" data-tl-start="1776">
+      <div class="wrap">
+        <p class="lede">Because <span class="mark">2026</span> is also the year of the <span class="mark">250th anniversary</span> of the founding of this country &mdash; a quarter of a millennium since <span class="mark">1776</span>. So let&rsquo;s widen the frame, all the way back to the beginning, and see where these last fourteen years sit against the longer arc of the experiment.</p>
+      </div>
+    </section>
+
+    <section class="page opening" data-phase="0" data-tl-start="1776" data-tl-center="1">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="0" data-tl-start="1776" data-tl-center="1" data-inflections="1">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="1" data-tl-start="1776" data-tl-center="1">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="1" data-tl-start="1776" data-tl-center="1" data-inflections="1" data-arc="0">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="1" data-tl-start="1776" data-tl-center="1" data-inflections="1" data-arc="0,1">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="1" data-tl-start="1776" data-tl-center="1" data-inflections="1" data-arc="0,1,2">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="1" data-tl-start="1776" data-tl-center="1" data-inflections="1" data-arc-cascade="1">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="1" data-tl-start="1776" data-tl-center="1" data-inflections="1" data-arc="0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15" data-no-text="1">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="3" data-tl-start="1776" data-tl-center="1" data-inflections="1" data-arc="0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15" data-no-text="1">
+      <div class="wrap"></div>
+    </section>
+
+    <section class="page opening" data-phase="4" data-tl-start="1776" data-tl-center="1" data-inflections="1" data-arc="0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15" data-no-text="1">
+      <div class="wrap"></div>
+    </section>
+  </main>
+
+  <canvas id="c" resize></canvas>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.17/paper-full.min.js"></script>
+  <script>
+    paper.setup(document.getElementById('c'));
+    document.body.style.background = '#000000';
+    paper.view.element.style.background = 'transparent';
+
+    const scrimEls = Array.from(document.querySelectorAll('.scrim'));
+    const stageBg = document.getElementById('stage-bg');
+    const lineGradient = document.getElementById('line-gradient');
+    const pageEls = Array.from(document.querySelectorAll('.page'));
+    const pagePhases = pageEls.map((el) => Number(el.dataset.phase));
+
+    // earliest year the timeline can ever reach (ticks are generated from here);
+    // the *visible* start animates between this and DEFAULT_TL_START per page.
+    const TIMELINE_START = 1776;
+    const DEFAULT_TL_START = 1900;
+    // highlighted years -> their accent color (matches the in-text highlight)
+    const TIMELINE_HIGHLIGHTS = {
+      1776: '#d6a82c',
+      1922: '#d6a82c',
+      1943: '#d6a82c',
+      2008: '#5b8cff',
+      2012: '#d6a82c',
+      2016: '#e5484d',
+      2026: '#d6a82c',
+    };
+    const TIMELINE_NOW = new Date().getFullYear();
+
+    // the live (animated) left edge of the timeline; pages can widen it via
+    // data-tl-start, and the render loop eases curStart toward the target.
+    let curStart = DEFAULT_TL_START;
+
+    // 0 = line rests in its default band; 1 = line pulled to screen center.
+    // pages opt in with data-tl-center="1".
+    let curCenter = 0;
+
+    // pointer position in view coords, used to reveal hidden colliding labels.
+    let mousePt = null;
+    window.addEventListener('mousemove', (e) => {
+      mousePt = new paper.Point(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseleave', () => { mousePt = null; });
+
+    // each highlight year is "introduced" by the page that carries its data-tick;
+    // its tick stays hidden until that page (or a later one) is in view.
+    const tickIntroIndex = {};
+    pageEls.forEach((el, idx) => {
+      if (!el.dataset.tick) return;
+      el.dataset.tick.split(',').forEach((y) => {
+        tickIntroIndex[Number(y.trim())] = idx;
+      });
+    });
+
+    // years that get a tick mark riding on the line + which ones get labels
+    const TICK_YEARS = [];
+    for (let year = TIMELINE_START; year <= TIMELINE_NOW; year++) {
+      const isMajor = year % 50 === 0;
+      const isHighlight = year in TIMELINE_HIGHLIGHTS;
+      const isMinor = year % 5 === 0 && !isMajor && !isHighlight;
+      const isNow = year === TIMELINE_NOW && !isMajor && !isHighlight;
+      if (!isMajor && !isHighlight && !isMinor && !isNow) continue;
+      TICK_YEARS.push({
+        year,
+        type: isHighlight ? 'highlight' : (isMajor || isNow ? 'major' : 'minor'),
+        label: isMajor || isHighlight,
+        color: isHighlight ? TIMELINE_HIGHLIGHTS[year] : null,
+        introIndex: isHighlight ? (tickIntroIndex[year] ?? 0) : 0,
+      });
+    }
+
+    // =====================================================================
+    //  LINE ENGINE  (ported from the timeline editor)
+    //  A single parametric line morphs through five shapes via `phase` 0..4:
+    //    0 line  ·  1 curves (relative)  ·  2 curves (even)  ·  3 loops  ·  4 spiral
+    //  Here `phase` is driven by SCROLL POSITION rather than time.
+    // =====================================================================
+    const T0 = Math.PI / 2;
+    const SEG_LEN = Math.PI;   // t-units per segment (half period)
+    const PER_SEG = 160;       // samples per segment
+    const PHASE_MAX = 4;
+
+    // The segment boundaries (dots) ARE the curve's inflection points: each one
+    // lands on a sine peak/valley, so they ALREADY alternate up/down by index —
+    // the sine alone gives the up/down beat, so slopes never need to go negative.
+    // We pin the points to key US moments along the 1776 -> 2026 span
+    // (fraction = (year-1776)/250); slopes are just a gentle overall trend.
+    // These points are intentionally NOT drawn as ticks; they only shape curves.
+    //   idx year  moment                          beat
+    //    0  1776  Revolution                       up   (peak / start high)
+    //    1  1855  before the Civil War             down (valley)
+    //    2  1875  after the Civil War              up   (peak)
+    //    3  1914  world wars begin                 down (valley / dip)
+    //    4  1945  world wars end                   up   (peak / rise)
+    //    5  1953  post-war low (Depression folded  down (valley)
+    //              into the WW dip above)
+    //    6  1963  Civil Rights movement            up   (peak)
+    //    7  1980  the down after                   down (valley)
+    //    8  2012  Obama                             up   (peak)
+    //    9  2026  Trump                             down (valley / end low)
+    const timeline = {
+      dots:   [0, 0.316, 0.396, 0.552, 0.676, 0.708, 0.748, 0.816, 0.944, 1.0],
+      slopes: [0.4, 0.5, 0.45, 0.5, 0.55, 0.45, 0.5, 0.6, 0.5],
+    };
+
+    // human-readable name for each inflection point — one per timeline.dots entry,
+    // in order. These are the control points that actually shape the curve.
+    const INFLECTION_NAMES = [
+      'Revolution',
+      'Before the Civil War',
+      '14th Amendment',
+      'World wars begin',
+      'World wars end',
+      'Post-war low',
+      'Civil Rights movement',
+      'The down after',
+      'Obama',
+      'Trump',
+    ];
+
+    const params = {
+      K: 2.25, A_FLAT: 0.7, TREND_SMOOTH: 0.35,
+      A_LOOP: 2.31, COMPRESS: 0.85, R_INNER: 0.35, R_GAP: 0.85,
+    };
+
+    const styles = {
+      BG: '#000000',
+      LINE_COLOR: '#ffffff', LINE_WIDTH: 4.2,
+      GLOW_WIDTH: 36, GLOW_OPACITY: 1,
+    };
+
+    // glow color travels with the narrative: bright blue -> teal -> warm amber
+    const GLOW_STOPS = ['#7eb8ff', '#7fd4ff', '#5ce8d8', '#9ef08a', '#ffc978'];
+
+    // ---- helpers ----
+    function hexToPaperColor(hex, alpha) {
+      const c = hex.replace('#', '');
+      return new paper.Color(
+        parseInt(c.slice(0, 2), 16) / 255,
+        parseInt(c.slice(2, 4), 16) / 255,
+        parseInt(c.slice(4, 6), 16) / 255,
+        alpha
+      );
+    }
+    function hexRGB(hex) {
+      const c = hex.replace('#', '');
+      return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+    }
+    function lerp(a, b, u) { return a + (b - a) * u; }
+    function clamp01(u) { return Math.min(1, Math.max(0, u)); }
+    function easeInOutCubic(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+
+    // interpolated glow color (paper.Color) for a fractional phase
+    function glowColorAt(phase, alpha) {
+      const p = Math.min(PHASE_MAX, Math.max(0, phase));
+      const i = Math.min(GLOW_STOPS.length - 2, Math.floor(p));
+      const u = p - i;
+      const a = hexRGB(GLOW_STOPS[i]);
+      const b = hexRGB(GLOW_STOPS[i + 1]);
+      return new paper.Color(
+        lerp(a[0], b[0], u) / 255,
+        lerp(a[1], b[1], u) / 255,
+        lerp(a[2], b[2], u) / 255,
+        alpha
+      );
+    }
+
+    function smoothRamp(x, w) {
+      if (w <= 0) return Math.max(0, x);
+      if (x <= -w / 2) return 0;
+      if (x >= w / 2) return x;
+      const u = (x + w / 2) / w;
+      return w * (u * u * u - (u * u * u * u) / 2);
+    }
+
+    // ---- geometry ----
+    function S() { return timeline.dots.length - 1; }
+    function t0() { return T0; }
+    function span() { return S() * SEG_LEN; }
+    function t1() { return t0() + span(); }
+
+    function segOf(t) {
+      const f = (t - t0()) / SEG_LEN;
+      const k = Math.min(S() - 1, Math.max(0, Math.floor(f + 1e-9)));
+      return { k, u: Math.min(1, Math.max(0, f - k)) };
+    }
+    function xRel(t) {
+      const { k, u } = segOf(t);
+      const frac = timeline.dots[k] + u * (timeline.dots[k + 1] - timeline.dots[k]);
+      return t0() + frac * span();
+    }
+    function trendEval(x, xB, w) {
+      const sl = timeline.slopes;
+      let y = sl[0] * (x - xB[0]);
+      for (let k = 1; k < sl.length; k++) y += (sl[k] - sl[k - 1]) * smoothRamp(x - xB[k], w);
+      return y;
+    }
+    function buildCtx() {
+      const start = t0(), sp = span(), s = S();
+      const xBrel = timeline.dots.map((u) => start + u * sp);
+      const xBeven = timeline.dots.map((_, k) => start + (k / s) * sp);
+      const w = params.TREND_SMOOTH * (sp / s);
+      const yBrel = xBrel.map((x) => trendEval(x, xBrel, w));
+      const yBeven = xBeven.map((x) => trendEval(x, xBeven, w));
+      let lo = Infinity, hi = -Infinity;
+      for (const y of yBrel.concat(yBeven)) { if (y < lo) lo = y; if (y > hi) hi = y; }
+      return { xBrel, xBeven, w, yMid: (lo + hi) / 2 };
+    }
+    function lineXY(t, ctx) { return { x: xRel(t), y: ctx.yMid }; }
+    function flatRelXY(t, ctx) {
+      const x = xRel(t);
+      return { x, y: params.A_FLAT * Math.sin(t) + trendEval(x, ctx.xBrel, ctx.w) };
+    }
+    function flatEvenXY(t, ctx) {
+      return { x: t, y: params.A_FLAT * Math.sin(t) + trendEval(t, ctx.xBeven, ctx.w) };
+    }
+    function loopXY(t, ctx) {
+      const mid = (t0() + t1()) / 2;
+      const xc = mid + (t - mid) * params.COMPRESS;
+      return { x: xc - params.K * Math.cos(t), y: params.A_LOOP * Math.sin(t) + trendEval(xc, ctx.xBeven, ctx.w) };
+    }
+    function spiralXY(t) {
+      const k = (t - t0()) / SEG_LEN;
+      const r = params.R_INNER + k * params.R_GAP;
+      return { x: r * Math.cos(t), y: r * Math.sin(t) };
+    }
+    function lerpXY(a, b, u) { return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) }; }
+    function graphXY(t, phase, ctx) {
+      if (phase <= 1) return lerpXY(lineXY(t, ctx), flatRelXY(t, ctx), clamp01(phase));
+      if (phase <= 2) return lerpXY(flatRelXY(t, ctx), flatEvenXY(t, ctx), phase - 1);
+      return lerpXY(flatEvenXY(t, ctx), loopXY(t, ctx), Math.min(1, phase - 2));
+    }
+
+    function graphBounds(phase, ctx) {
+      const samples = 160;
+      const startT = t0(), endT = t1();
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i <= samples; i++) {
+        const t = startT + (i / samples) * (endT - startT);
+        const p = graphXY(t, phase, ctx);
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y);
+        maxY = Math.max(maxY, p.y);
+      }
+      return {
+        minX, maxX, minY, maxY,
+        width: Math.max(maxX - minX, 0.001),
+        height: Math.max(maxY - minY, 0.001),
+        xMid: (minX + maxX) / 2,
+        yMid: (minY + maxY) / 2,
+      };
+    }
+
+    function makeProjector(W, H, ctx, phase, centerFactor) {
+      const cx = W / 2;
+      const bounds = graphBounds(phase, ctx);
+      const expandU = easeInOutCubic(clamp01(phase / 3));
+      const bandTop = lerp(H * (2 / 3), H * 0.12, expandU);
+      const bandBottom = H * 0.96;
+      const bandHeight = bandBottom - bandTop;
+      // base vertical position, then optionally pull the line to screen center.
+      const lineYBase = lerp(bandBottom - H * 0.02, (bandTop + bandBottom) / 2, expandU);
+      const lineY = lerp(lineYBase, H / 2, clamp01(centerFactor || 0));
+      const innerW = Math.min(W * 0.9, W - 48);
+      const sGraphX = innerW / bounds.width;
+      const sGraphY = Math.min(sGraphX, (bandHeight * 0.82) / bounds.height);
+      const rMax = params.R_INNER + S() * params.R_GAP;
+      const spiralExtent = rMax * 1.15;
+      const sSpiral = (Math.min(W, H) * 0.72) / (2 * spiralExtent);
+      const spiralCy = lerp(lineY, H / 2, easeInOutCubic(clamp01((phase - 3) / 1)));
+      return {
+        toScreenGraph: (p) => new paper.Point(
+          cx + (p.x - bounds.xMid) * sGraphX,
+          lineY - (p.y - bounds.yMid) * sGraphY
+        ),
+        toScreenSpiral: (p) => new paper.Point(cx + p.x * sSpiral, spiralCy - p.y * sSpiral),
+      };
+    }
+    function makeMapper(phase, ctx, proj) {
+      if (phase <= 3) return (t) => proj.toScreenGraph(graphXY(t, phase, ctx));
+      const u = Math.min(1, phase - 3);
+      return (t) => {
+        const pa = proj.toScreenGraph(loopXY(t, ctx));
+        const pb = proj.toScreenSpiral(spiralXY(t));
+        return pa.multiply(1 - u).add(pb.multiply(u));
+      };
+    }
+
+    // =====================================================================
+    //  PAPER ITEMS
+    // =====================================================================
+    const mainLayer = new paper.Layer();
+    mainLayer.activate();
+
+    const glowPath = new paper.Path();
+    glowPath.strokeCap = 'butt';
+    glowPath.strokeJoin = 'round';
+    glowPath.blendMode = 'screen';
+    glowPath.strokeWidth = styles.GLOW_WIDTH;
+
+    const linePath = new paper.Path();
+    linePath.strokeCap = 'butt';
+    linePath.strokeJoin = 'round';
+    linePath.strokeColor = hexToPaperColor(styles.LINE_COLOR, 1);
+    linePath.strokeWidth = styles.LINE_WIDTH;
+
+    const sampleCount = S() * PER_SEG;
+    for (let i = 0; i <= sampleCount; i++) {
+      linePath.add(new paper.Point(0, 0));
+      glowPath.add(new paper.Point(0, 0));
+    }
+
+    // ---- timeline ticks that ride along the line path ----
+    const TICK_LEN = { minor: 8, major: 16, highlight: 22 };
+    const tickItems = TICK_YEARS.map((ty) => {
+      const path = new paper.Path([new paper.Point(0, 0), new paper.Point(0, 0)]);
+      path.strokeCap = 'round';
+      mainLayer.addChild(path);
+      let text = null;
+      if (ty.label) {
+        text = new paper.PointText(new paper.Point(0, 0));
+        text.justification = 'center';
+        text.fontFamily = 'NYT Franklin';
+        text.fontSize = 11;
+        text.content = String(ty.year);
+        mainLayer.addChild(text);
+      }
+      return { ...ty, path, text };
+    });
+
+    // ---- inflection markers: ticks + name labels that sit exactly on the
+    // curve's control points (the segment boundaries that actually shape the
+    // line). They live above the line and only appear on the inflection page. ----
+    const inflectionItems = INFLECTION_NAMES.map((name, k) => {
+      const path = new paper.Path([new paper.Point(0, 0), new paper.Point(0, 0)]);
+      path.strokeCap = 'round';
+      path.strokeColor = hexToPaperColor('#ffffff', 1);
+      path.strokeWidth = 2;
+      mainLayer.addChild(path);
+      const dot = new paper.Path.Circle(new paper.Point(0, 0), 3);
+      dot.fillColor = hexToPaperColor('#ffffff', 1);
+      mainLayer.addChild(dot);
+      const text = new paper.PointText(new paper.Point(0, 0));
+      text.justification = 'left';
+      text.fontFamily = 'NYT Franklin';
+      text.fontSize = 12;
+      text.fillColor = hexToPaperColor('#ffffff', 1);
+      text.content = name;
+      mainLayer.addChild(text);
+      return { name, path, dot, text, index: k };
+    });
+
+    // ---- big red arcs that bow high above the timeline, each connecting two
+    // control points and carrying a headline. A page opts into one or more
+    // arcs via its data-arc list (comma-separated indices into ARCS). ----
+    // every arc lands on a LOW inflection point (a valley = odd control-point
+    // index: 1, 3, 5, 7, 9). Trump (9) is itself a valley, so the arcs spring
+    // from one low point and settle on another. toIndex values that used to fall
+    // on peaks are remapped to their nearest valley.
+    const ARCS = [
+      // introduced one-by-one on prior pages
+      { fromIndex: 9, toIndex: 1, text: 'TRUMP SIGNS EXECUTIVE ORDER TO END BIRTHRIGHT CITIZENSHIP', riseMul: 1.0 },
+      { fromIndex: 9, toIndex: 5, text: 'VOTING RIGHTS BILL GUTTED', riseMul: 0.72 },
+      { fromIndex: 9, toIndex: 7, text: 'EPA DESTROYED', riseMul: 0.52 },
+      // cascade — rollbacks across immigration, race, wealth, labor, health care, etc.
+      { fromIndex: 9, toIndex: 3, text: 'IMMIGRATION RESTRICTIONS', riseMul: 0.88 },
+      { fromIndex: 9, toIndex: 5, text: 'NEW DEAL UNWINDING', riseMul: 0.95 },
+      { fromIndex: 9, toIndex: 7, text: 'HEALTH CARE ROLLED BACK', riseMul: 0.44 },
+      { fromIndex: 9, toIndex: 1, text: 'CONSTITUTIONAL NORMS ERODED', riseMul: 1.05 },
+      { fromIndex: 9, toIndex: 5, text: 'LABOR PROTECTIONS GUTTED', riseMul: 0.78 },
+      { fromIndex: 9, toIndex: 1, text: null, riseMul: 0.66 },
+      { fromIndex: 9, toIndex: 1, text: null, riseMul: 0.58 },
+      { fromIndex: 9, toIndex: 5, text: null, riseMul: 0.62 },
+      { fromIndex: 9, toIndex: 3, text: null, riseMul: 0.48 },
+      { fromIndex: 9, toIndex: 5, text: null, riseMul: 0.54 },
+      { fromIndex: 9, toIndex: 1, text: null, riseMul: 0.42 },
+      { fromIndex: 9, toIndex: 5, text: null, riseMul: 0.36 },
+      { fromIndex: 9, toIndex: 7, text: null, riseMul: 0.32 },
+    ];
+    const ARC_STAGGER_STEP = 0.32;  // seconds between each arc starting its fade
+    const ARC_STAGGER_FADE = 0.55;  // seconds for one arc to reach full opacity
+
+    const arcItems = ARCS.map((arc, i) => {
+      const path = new paper.Path();
+      path.strokeColor = hexToPaperColor('#e5484d', 1);
+      path.strokeWidth = arc.text ? 3 : 2;
+      path.strokeCap = 'round';
+      path.strokeJoin = 'round';
+      path.opacity = 0;
+      mainLayer.addChild(path);
+
+      let text = null;
+      if (arc.text) {
+        text = new paper.PointText(new paper.Point(0, 0));
+        text.justification = 'center';
+        text.fontFamily = 'NYT Franklin';
+        text.fontSize = 11;
+        text.letterSpacing = 0.08;
+        text.fillColor = hexToPaperColor('#e5484d', 1);
+        text.content = arc.text;
+        text.opacity = 0;
+        mainLayer.addChild(text);
+      }
+
+      return { ...arc, path, text, cur: 0, index: i };
+    });
+
+    // rebuild one arc each frame from the line's current control-point screen
+    // positions so it stays glued to the morphing line. `amount` fades it in.
+    function updateArcItem(it, amount, hideText) {
+      const vis = amount * lineOpacity;
+      if (vis < 0.001) {
+        it.path.opacity = 0;
+        if (it.text) it.text.opacity = 0;
+        return;
+      }
+      const segs = linePath.segments;
+      const last = segs.length - 1;
+      const A = segs[Math.min(last, it.fromIndex * PER_SEG)].point;
+      const B = segs[Math.min(last, it.toIndex * PER_SEG)].point;
+      const mid = A.add(B).multiply(0.5);
+      const dist = B.subtract(A).length;
+      const W = paper.view.size.width;
+      const H = paper.view.size.height;
+      const sidePad = 20;
+      const labelGap = 14;
+      const riseMul = it.riseMul || 1;
+      const topPad = it.text
+        ? 28 + it.text.bounds.height + labelGap
+        : 20;
+
+      // In the spiral phase the line coils in on itself, so an upward bow gets
+      // buried inside the loops. Blend the bow direction from straight up toward
+      // out-to-the-right as we enter the spiral so each arc's curve stays legible.
+      const spiralAmt = clamp01(displayPhase - 3); // 0 at loops, 1 at full spiral
+      let bowDir = new paper.Point(spiralAmt, -(1 - spiralAmt));
+      if (bowDir.length < 1e-6) bowDir = new paper.Point(0, -1);
+      bowDir = bowDir.normalize();
+
+      let rise = dist * 0.45 * riseMul;
+      // cap the reach so the apex stays on-screen along whichever way we bow
+      if (bowDir.y < 0) rise = Math.min(rise, Math.max(0, (mid.y - topPad) / -bowDir.y));
+      if (bowDir.x > 0) rise = Math.min(rise, Math.max(0, (W - sidePad - mid.x) / bowDir.x));
+      for (let i = 0; i < 16; i++) {
+        const apexPt = mid.add(bowDir.multiply(rise));
+        it.path.removeSegments();
+        it.path.add(A);
+        it.path.add(apexPt);
+        it.path.add(B);
+        it.path.smooth({ type: 'catmull-rom', factor: 0.6 });
+
+        if (it.text) {
+          const apex = it.path.bounds.topCenter;
+          it.text.point = new paper.Point(apex.x, apex.y - labelGap);
+        }
+
+        const topEdge = it.text
+          ? Math.min(apexPt.y, it.text.bounds.top)
+          : apexPt.y;
+        const leftEdge = it.text
+          ? Math.min(apexPt.x, it.text.bounds.left)
+          : apexPt.x;
+        const rightEdge = it.text
+          ? Math.max(apexPt.x, it.text.bounds.right)
+          : apexPt.x;
+        const topOverflow = topPad - topEdge;
+        const leftOverflow = sidePad - leftEdge;
+        const rightOverflow = rightEdge - (W - sidePad);
+        const bottomOverflow = apexPt.y - (H - sidePad);
+        if (topOverflow <= 0 && leftOverflow <= 0 && rightOverflow <= 0 && bottomOverflow <= 0) break;
+        if (topOverflow > 0 && rise > 0 && bowDir.y < 0) rise = Math.max(0, rise - topOverflow * 1.05);
+        else rise *= 0.82;
+      }
+      it.path.opacity = vis * (it.text && !hideText ? 1 : 0.72);
+      if (it.text) it.text.opacity = hideText ? 0 : vis;
+    }
+
+    const INFLECT_ANGLE = -58;        // labels rise toward upper-right
+    const INFLECT_STEM_SHORT = 26;    // alternating stem lengths separate
+    const INFLECT_STEM_LONG = 62;     // labels for years that sit close together
+
+    // place each marker on its control point (segment boundary k*PER_SEG) and
+    // angle the name label up off the line. We keep ALL of them even when they
+    // crowd each other — overlap is expected for the tightly spaced years.
+    function updateInflections(amount, hideText) {
+      const segs = linePath.segments;
+      const last = segs.length - 1;
+      const vis = amount * lineOpacity;
+      for (const it of inflectionItems) {
+        const segIndex = Math.min(last, it.index * PER_SEG);
+        const p = segs[segIndex].point;
+        const a = segs[Math.max(0, segIndex - 1)].point;
+        const b = segs[Math.min(last, segIndex + 1)].point;
+        let tan = b.subtract(a);
+        if (tan.length < 1e-6) tan = new paper.Point(1, 0);
+        tan = tan.normalize();
+        let norm = new paper.Point(-tan.y, tan.x);
+        if (norm.y > 0) norm = norm.multiply(-1); // always point up the screen
+        const stem = (it.index % 2 === 0) ? INFLECT_STEM_SHORT : INFLECT_STEM_LONG;
+        const tickEnd = p.add(norm.multiply(stem));
+        const anchor = tickEnd.add(norm.multiply(6));
+
+        it.path.segments[0].point = p;
+        it.path.segments[1].point = tickEnd;
+        it.dot.position = p;
+
+        it.text.rotation = 0;
+        it.text.point = anchor;
+        it.text.rotate(INFLECT_ANGLE, anchor);
+
+        it.path.opacity = vis;
+        it.dot.opacity = vis;
+        it.text.opacity = hideText ? 0 : vis;
+      }
+    }
+
+    // place ticks by ARC LENGTH along the rendered path so equal spans of
+    // years occupy equal distance on the line (consistent time per length),
+    // regardless of how the underlying t-parameter warps the geometry.
+    function updateTicks(opacity, activeIdx, labelFade) {
+      labelFade = labelFade === undefined ? 1 : labelFade;
+      const segs = linePath.segments;
+      const n = segs.length;
+      const cum = new Float64Array(n);
+      for (let i = 1; i < n; i++) {
+        cum[i] = cum[i - 1] + segs[i].point.getDistance(segs[i - 1].point);
+      }
+      const total = cum[n - 1] || 1;
+      const span = Math.max(1, TIMELINE_NOW - curStart);
+      const labelJobs = [];
+      for (const it of tickItems) {
+        const rawU = (it.year - curStart) / span;
+        const inRange = rawU >= -1e-4 && rawU <= 1 + 1e-4;
+        const u = clamp01(rawU);
+        const target = u * total;
+        let lo = 0, hi = n - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cum[mid] < target) lo = mid + 1; else hi = mid;
+        }
+        const i1 = Math.max(1, lo);
+        const i0 = i1 - 1;
+        const segLen = (cum[i1] - cum[i0]) || 1;
+        const f = (target - cum[i0]) / segLen;
+        const p0 = segs[i0].point, p1 = segs[i1].point;
+        const p = p0.add(p1.subtract(p0).multiply(f));
+        let tan = p1.subtract(p0);
+        if (tan.length < 1e-6) tan = new paper.Point(1, 0);
+        tan = tan.normalize();
+        const norm = new paper.Point(-tan.y, tan.x); // perpendicular, toward screen-down for L->R
+        const len = TICK_LEN[it.type];
+        const isH = it.type === 'highlight';
+        const introduced = !isH || activeIdx >= it.introIndex;
+        const op = (introduced && inRange) ? opacity : 0;
+        it.path.segments[0].point = p;
+        it.path.segments[1].point = p.add(norm.multiply(len));
+        it.path.strokeColor = isH
+          ? hexToPaperColor(it.color, 1)
+          : hexToPaperColor('#ffffff', it.type === 'major' ? 0.55 : 0.32);
+        it.path.strokeWidth = isH ? 2 : 1;
+        it.path.opacity = op;
+        if (it.text) {
+          it.text.fillColor = isH ? hexToPaperColor(it.color, 1) : hexToPaperColor('#ffffff', 0.55);
+          it.text.opacity = op;
+          it.text.point = p.add(norm.multiply(len + 16));
+          if (op > 0) labelJobs.push({ text: it.text, p, norm, len, isH, op });
+        }
+      }
+
+      // de-clutter labels. All year labels are placed BELOW the line (never
+      // above). White (major) labels that collide are hidden. Colored
+      // (highlight) labels that collide are hidden too, but revealed below the
+      // line when the pointer hovers near their tick.
+      const MIN_GAP = 34;
+      const HOVER_RADIUS = 30;
+      const placed = [];
+      const collides = (pt) => placed.some((q) => pt.getDistance(q) < MIN_GAP);
+      for (const job of labelJobs) {
+        const below = job.p.add(job.norm.multiply(job.len + 16));
+        if (!collides(below)) {
+          job.text.point = below;
+          job.text.opacity = job.op * labelFade;
+          placed.push(below);
+        } else if (job.isH) {
+          const hovered = mousePt && mousePt.getDistance(job.p) < HOVER_RADIUS;
+          if (hovered) {
+            job.text.point = below;
+            job.text.opacity = job.op * labelFade;
+            job.text.bringToFront();
+          } else {
+            job.text.opacity = 0;
+          }
+        } else {
+          job.text.opacity = 0;
+        }
+      }
+    }
+
+    // =====================================================================
+    //  PAGE  ->  PHASE
+    //  Each .page snaps to the viewport. The active page is whichever one
+    //  fills the screen; its data-phase becomes the (snapped) line phase.
+    //  Transitions between phases will be added later.
+    // =====================================================================
+    function activePageIndex() {
+      const scrollY = window.scrollY || window.pageYOffset;
+      const idx = Math.round(scrollY / window.innerHeight);
+      return Math.min(pageEls.length - 1, Math.max(0, idx));
+    }
+
+    function activePhase() {
+      return pagePhases[activePageIndex()];
+    }
+
+    // ---- progress bar ----
+    const progressEl = document.getElementById('progress');
+
+    function updateChrome(phase) {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const p = max > 0 ? (window.scrollY || window.pageYOffset) / max : 0;
+      progressEl.style.width = (clamp01(p) * 100) + '%';
+      progressEl.style.background = glowColorAt(phase, 1).toCSS(true);
+    }
+
+    // =====================================================================
+    //  RENDER LOOP  (Paper drives RAF; line snaps to the active page)
+    // =====================================================================
+    let displayPhase = 0;
+    let lineOpacity = 0;
+    // 0 = no inflection markers; 1 = inflection page fully showing its labels.
+    let curInflect = 0;
+    let lastActiveIdx = -1;
+    let cascadeStart = null;
+
+    paper.view.onFrame = function (event) {
+      const activeEl = pageEls[activePageIndex()];
+      const target = activePhase();
+      const lineVisible = target >= 0 ? 1 : 0;
+      const activeBg = activeEl ? activeEl.dataset.bg : '';
+
+      // ease the line between page phases so it morphs through the shapes
+      // rather than snapping when a new page locks in.
+      const targetPhase = Math.max(0, target);
+      displayPhase += (targetPhase - displayPhase) * 0.09;
+      if (Math.abs(targetPhase - displayPhase) < 0.001) displayPhase = targetPhase;
+      lineOpacity = lineVisible;
+
+      // ease the visible timeline start toward the active page's target,
+      // carrying forward the most recent data-tl-start as we scroll.
+      const activeIdx = activePageIndex();
+      let targetStart = DEFAULT_TL_START;
+      let targetCenter = 0;
+      for (let i = 0; i <= activeIdx; i++) {
+        const v = pageEls[i].dataset.tlStart;
+        if (v) targetStart = Number(v);
+        const c = pageEls[i].dataset.tlCenter;
+        if (c !== undefined) targetCenter = Number(c);
+      }
+      curStart += (targetStart - curStart) * 0.09;
+      if (Math.abs(targetStart - curStart) < 0.05) curStart = targetStart;
+      curCenter += (targetCenter - curCenter) * 0.09;
+      if (Math.abs(targetCenter - curCenter) < 0.002) curCenter = targetCenter;
+
+      // once the inflection page introduces the named control points, they
+      // carry forward through every later page (the curves phase included).
+      let targetInflect = 0;
+      for (let i = 0; i <= activeIdx; i++) {
+        if (pageEls[i].dataset.inflections) targetInflect = 1;
+      }
+      curInflect += (targetInflect - curInflect) * 0.12;
+      if (Math.abs(targetInflect - curInflect) < 0.002) curInflect = targetInflect;
+
+      // each page lists the arcs it shows (indices into ARCS, comma-separated),
+      // or opts into the full cascade via data-arc-cascade. On the cascade page
+      // every arc staggers in from Trump back across history.
+      const cascadeActive = !!(activeEl && activeEl.dataset.arcCascade);
+      if (activeIdx !== lastActiveIdx) {
+        cascadeStart = cascadeActive ? event.time : null;
+        lastActiveIdx = activeIdx;
+      }
+      const activeArcSet = new Set(
+        (activeEl && activeEl.dataset.arc)
+          ? activeEl.dataset.arc.split(',').map((s) => Number(s.trim()))
+          : []
+      );
+      const cascadeElapsed = cascadeStart !== null ? event.time - cascadeStart : 0;
+      let curArcMax = 0;
+      arcItems.forEach((it, i) => {
+        let targetArc;
+        if (cascadeActive) {
+          const start = i * ARC_STAGGER_STEP;
+          targetArc = clamp01((cascadeElapsed - start) / ARC_STAGGER_FADE);
+          it.cur = targetArc;
+        } else {
+          targetArc = activeArcSet.has(i) ? 1 : 0;
+          it.cur += (targetArc - it.cur) * 0.12;
+          if (Math.abs(targetArc - it.cur) < 0.002) it.cur = targetArc;
+        }
+        if (it.cur > curArcMax) curArcMax = it.cur;
+      });
+
+      if (stageBg) {
+        if (activeBg) {
+          const url = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('${activeBg}')`;
+          if (stageBg.style.backgroundImage !== url) stageBg.style.backgroundImage = url;
+          stageBg.style.opacity = '1';
+        } else {
+          stageBg.style.opacity = '0';
+        }
+      }
+      if (lineGradient) lineGradient.style.opacity = String(lineVisible);
+      for (const scrim of scrimEls) scrim.style.opacity = '0';
+
+      const phase = displayPhase;
+
+      const W = paper.view.size.width;
+      const H = paper.view.size.height;
+      const startT = t0(), endT = t1();
+      const ctx = buildCtx();
+      const proj = makeProjector(W, H, ctx, phase, curCenter);
+      const mapper = makeMapper(phase, ctx, proj);
+
+      // the line + glow
+      for (let i = 0; i <= sampleCount; i++) {
+        const t = startT + (i / sampleCount) * (endT - startT);
+        const pt = mapper(t);
+        linePath.segments[i].point = pt;
+        glowPath.segments[i].point = pt;
+      }
+      linePath.smooth({ type: 'catmull-rom', factor: 0.5 });
+      glowPath.smooth({ type: 'catmull-rom', factor: 0.5 });
+
+      linePath.opacity = lineOpacity;
+      glowPath.opacity = 0;
+
+      const glow = glowColorAt(phase, styles.GLOW_OPACITY);
+      glowPath.strokeColor = glow;
+      glowPath.strokeWidth = styles.GLOW_WIDTH;
+
+      const hideText = !!(activeEl && activeEl.dataset.noText);
+
+      // on the inflection page the year labels drop away so the named
+      // control-point labels can take over; they return when the arc appears.
+      const tickLabelFade = hideText ? 0 : (curArcMax > 0.001 ? 1 : (1 - curInflect));
+      updateTicks(lineOpacity, activePageIndex(), tickLabelFade);
+      updateInflections(curInflect, hideText);
+      arcItems.forEach((it) => updateArcItem(it, it.cur, hideText));
+
+      glowPath.sendToBack();
+      linePath.bringToFront();
+      if (curArcMax > 0.001) {
+        arcItems.forEach((it) => {
+          if (it.cur > 0.001) {
+            it.path.bringToFront();
+            if (it.text) it.text.bringToFront();
+          }
+        });
+        for (const it of tickItems) {
+          if (it.text && it.text.opacity > 0.01) {
+            it.path.bringToFront();
+            it.text.bringToFront();
+          }
+        }
+      }
+      if (curInflect > 0.001) {
+        for (const it of inflectionItems) { it.path.bringToFront(); it.dot.bringToFront(); it.text.bringToFront(); }
+      }
+
+      updateChrome(phase);
+    };
+  </script>
+</body>
+</html>

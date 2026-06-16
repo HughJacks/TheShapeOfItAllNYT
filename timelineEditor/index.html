@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timeline Editor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Courier New', monospace;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #label {
+      position: fixed;
+      top: 32px;
+      left: 40px;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      opacity: 0.55;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    #label span {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      white-space: nowrap;
+      opacity: 0;
+    }
+
+    #debug {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 10;
+      padding: 0 24px 20px;
+      background: rgba(0, 0, 0, 0.88);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 11px;
+      line-height: 1.4;
+      max-height: 42vh;
+      overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.28s ease;
+      pointer-events: none;
+    }
+
+    #debug.visible {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    #debug .drawer-handle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 0 12px;
+      position: sticky;
+      top: 0;
+      background: rgba(0, 0, 0, 0.88);
+      z-index: 1;
+    }
+
+    #debug .drawer-handle::before {
+      content: '';
+      width: 40px;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    #debug .drawer-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    #debug .drawer-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    #debug h2 {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      font-weight: normal;
+      flex-shrink: 0;
+    }
+
+    #debug h3 {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      margin: 0 0 10px;
+      font-weight: normal;
+    }
+
+    .timeline-ruler {
+      width: 100%;
+      margin: 4px 0 8px;
+      user-select: none;
+    }
+
+    .timeline-line {
+      position: relative;
+      height: 32px;
+    }
+
+    .timeline-inputs {
+      position: relative;
+      height: 32px;
+      margin-top: 6px;
+    }
+
+    .timeline-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      margin-top: -1px;
+      background: rgba(255, 255, 255, 0.35);
+      border-radius: 1px;
+      pointer-events: none;
+    }
+
+    .timeline-hit {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      cursor: crosshair;
+    }
+
+    .timeline-seg {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .timeline-seg input {
+      width: 68px;
+      padding: 4px 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.9);
+      font: inherit;
+      font-size: 11px;
+      text-align: center;
+      cursor: text;
+    }
+
+    .timeline-dot {
+      position: absolute;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      margin: -6px 0 0 -6px;
+      border-radius: 50%;
+      z-index: 2;
+    }
+
+    .timeline-dot.endpoint {
+      background: rgba(255, 255, 255, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+    }
+
+    .timeline-dot.interior {
+      background: #00b1ff;
+      border: 2px solid rgba(0, 0, 0, 0.55);
+      cursor: grab;
+    }
+
+    .timeline-dot.interior.dragging {
+      cursor: grabbing;
+    }
+
+    #debug input[type="color"] {
+      grid-column: 2;
+      width: 100%;
+      height: 22px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    #debug .row.color-row {
+      grid-template-columns: 1fr 52px;
+    }
+
+    #debug .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    #debug .row span { color: rgba(255, 255, 255, 0.55); }
+
+    #debug input[type="range"] {
+      grid-column: 1 / -1;
+      width: 100%;
+      accent-color: #fff;
+    }
+
+    #debug input[type="checkbox"] { accent-color: #fff; }
+
+    #debug input[type="number"] {
+      grid-column: 2;
+      width: 72px;
+      padding: 3px 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: rgba(255, 255, 255, 0.9);
+      font: inherit;
+      font-size: 11px;
+    }
+
+    #debug .value {
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    #debug .hint {
+      color: rgba(255, 255, 255, 0.35);
+      font-size: 10px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div id="label">
+    <span class="p0">Line</span>
+    <span class="p1">Curves &middot; relative</span>
+    <span class="p2">Curves &middot; even</span>
+    <span class="p3">Loop de Loop</span>
+    <span class="p4">Concentric Spiral</span>
+  </div>
+
+  <aside id="debug" class="visible" aria-hidden="false">
+    <div class="drawer-handle" aria-hidden="true"></div>
+    <div class="drawer-inner">
+      <div class="drawer-head">
+        <h2>Timeline Editor</h2>
+        <p class="hint">Click a segment to split &middot; drag dots to resize &middot; D drawer &middot; P pause</p>
+      </div>
+      <h3>Segments</h3>
+      <div id="timeline-ruler" class="timeline-ruler"></div>
+    </div>
+  </aside>
+
+  <canvas id="c"></canvas>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.17/paper-full.min.js"></script>
+  <script>
+    paper.setup(document.getElementById('c'));
+
+    // ---- the timeline ----
+    // dots are normalized positions on [0,1]; endpoints are fixed so the
+    // overall length never changes. Each gap between dots is one segment,
+    // and each segment spans half a sine period (π) plus its own slope.
+    //
+    // Phase 0 — line:            horizontal, dots at their dragged positions
+    // Phase 1 — curves relative: half-period per segment, widths follow dots
+    // Phase 2 — curves even:     half-period per segment, widths equalized
+    // Phase 3 — loops even:      loop de loop, evenly spaced
+    // Phase 4 — spiral:          concentric spiral, half-winding per segment
+    const T0 = Math.PI / 2;
+    const SEG_LEN = Math.PI; // t-units per segment (half period)
+    const PER_SEG = 160;     // samples per segment
+    const PHASE_MAX = 4;
+    const MIN_GAP = 0.02;  // minimum normalized distance between dots
+
+    const timeline = {
+      dots: [0, 1],
+      slopes: [0.33],
+    };
+
+    const params = {
+      K: 2.25,
+      A_FLAT: 0.56,
+      TREND_SMOOTH: 0.35,
+      A_LOOP: 2.31,
+      COMPRESS: 0.85,
+      R_INNER: 0.35,
+      R_GAP: 0.85,
+      CYCLE: 12,
+      PAUSE: false,
+      PHASE_MODE: true,
+      PHASE: 0,
+    };
+
+    const styles = {
+      BG: '#ffffff',
+      LINE_COLOR: '#000000',
+      LINE_WIDTH: 5.1,
+      LINE_OPACITY: 1,
+      GLOW_ENABLED: true,
+      GLOW_COLOR: '#00b1ff',
+      GLOW_WIDTH: 20,
+      GLOW_OPACITY: 1,
+      GRID_ENABLED: false,
+      GRID_COLOR: '#ffffff',
+      GRID_OPACITY: 0.04,
+      GRID_COUNT: 9,
+      DOTS_ENABLED: true,
+      PERIOD_EXTREMA_DOTS: true,
+      DOT_COLOR: '#000000',
+      DOT_SIZE: 10,
+      DOT_OPACITY: 1,
+      LABELS_ENABLED: false,
+      LABEL_COLOR: '#ffffff',
+      LABEL_OPACITY: 0,
+      SMOOTH: true,
+    };
+
+    // ---- helpers ----
+    function hexToPaperColor(hex, alpha) {
+      const c = hex.replace('#', '');
+      const r = parseInt(c.slice(0, 2), 16) / 255;
+      const g = parseInt(c.slice(2, 4), 16) / 255;
+      const b = parseInt(c.slice(4, 6), 16) / 255;
+      return new paper.Color(r, g, b, alpha);
+    }
+
+    function isDarkHex(hex) {
+      const c = hex.replace('#', '');
+      const r = parseInt(c.slice(0, 2), 16);
+      const g = parseInt(c.slice(2, 4), 16);
+      const b = parseInt(c.slice(4, 6), 16);
+      return (r * 0.299 + g * 0.587 + b * 0.114) < 140;
+    }
+
+    function lerp(a, b, u) { return a + (b - a) * u; }
+    function clamp01(u) { return Math.min(1, Math.max(0, u)); }
+
+    function easeInOutCubic(u) {
+      return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    }
+
+    // smoothed max(0, x): blends slope 0 -> 1 over window w centered at 0
+    function smoothRamp(x, w) {
+      if (w <= 0) return Math.max(0, x);
+      if (x <= -w / 2) return 0;
+      if (x >= w / 2) return x;
+      const u = (x + w / 2) / w;
+      return w * (u * u * u - (u * u * u * u) / 2);
+    }
+
+    // ---- geometry ----
+    function S() { return timeline.dots.length - 1; }
+    function t0() { return T0; }
+    function span() { return S() * SEG_LEN; }
+    function t1() { return t0() + span(); }
+
+    // segment index + local progress [0,1] for a global parameter t
+    function segOf(t) {
+      const f = (t - t0()) / SEG_LEN;
+      const k = Math.min(S() - 1, Math.max(0, Math.floor(f + 1e-9)));
+      return { k, u: Math.min(1, Math.max(0, f - k)) };
+    }
+
+    // x position (in t-units) when segment widths follow the dragged dots
+    function xRel(t) {
+      const { k, u } = segOf(t);
+      const frac = timeline.dots[k] + u * (timeline.dots[k + 1] - timeline.dots[k]);
+      return t0() + frac * span();
+    }
+
+    // piecewise-linear trend over x with one slope per segment; boundary
+    // transitions are smoothed (integral of smoothstep) so there are no kinks
+    function trendEval(x, xB, w) {
+      const sl = timeline.slopes;
+      let y = sl[0] * (x - xB[0]);
+      for (let k = 1; k < sl.length; k++) {
+        y += (sl[k] - sl[k - 1]) * smoothRamp(x - xB[k], w);
+      }
+      return y;
+    }
+
+    // per-frame context: boundary x positions for both spacings, trend
+    // values at the boundaries (for framing), smoothing window
+    function buildCtx() {
+      const start = t0();
+      const sp = span();
+      const s = S();
+      const xBrel = timeline.dots.map((u) => start + u * sp);
+      const xBeven = timeline.dots.map((_, k) => start + (k / s) * sp);
+      const w = params.TREND_SMOOTH * (sp / s);
+      const yBrel = xBrel.map((x) => trendEval(x, xBrel, w));
+      const yBeven = xBeven.map((x) => trendEval(x, xBeven, w));
+
+      let trendMin = Infinity;
+      let trendMax = -Infinity;
+      for (const y of yBrel.concat(yBeven)) {
+        if (y < trendMin) trendMin = y;
+        if (y > trendMax) trendMax = y;
+      }
+
+      return { xBrel, xBeven, w, yMid: (trendMin + trendMax) / 2, trendMin, trendMax };
+    }
+
+    function lineXY(t, ctx) {
+      return { x: xRel(t), y: ctx.yMid };
+    }
+
+    function flatRelXY(t, ctx) {
+      const x = xRel(t);
+      return { x, y: params.A_FLAT * Math.sin(t) + trendEval(x, ctx.xBrel, ctx.w) };
+    }
+
+    function flatEvenXY(t, ctx) {
+      return { x: t, y: params.A_FLAT * Math.sin(t) + trendEval(t, ctx.xBeven, ctx.w) };
+    }
+
+    function loopXY(t, ctx) {
+      // folding into loops shortens the horizontal span, so compress x
+      // toward the center and the endpoints draw in
+      const mid = (t0() + t1()) / 2;
+      const xc = mid + (t - mid) * params.COMPRESS;
+      return {
+        x: xc - params.K * Math.cos(t),
+        y: params.A_LOOP * Math.sin(t) + trendEval(xc, ctx.xBeven, ctx.w),
+      };
+    }
+
+    function spiralXY(t) {
+      const k = (t - t0()) / SEG_LEN; // half-winding steps
+      const r = params.R_INNER + k * params.R_GAP;
+      return { x: r * Math.cos(t), y: r * Math.sin(t) };
+    }
+
+    function lerpXY(a, b, u) {
+      return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) };
+    }
+
+    // graph-space shape for phases 0..3 (line -> rel curves -> even curves -> loops)
+    function graphXY(t, phase, ctx) {
+      if (phase <= 1) return lerpXY(lineXY(t, ctx), flatRelXY(t, ctx), clamp01(phase));
+      if (phase <= 2) return lerpXY(flatRelXY(t, ctx), flatEvenXY(t, ctx), phase - 1);
+      return lerpXY(flatEvenXY(t, ctx), loopXY(t, ctx), Math.min(1, phase - 2));
+    }
+
+    // ---- projection (curve space -> screen px) ----
+    function makeProjector(W, H, ctx) {
+      const cx = W / 2;
+      const cy = H / 2;
+      const startT = t0();
+      const endT = t1();
+
+      const innerW = W * 0.82;
+      const sGraph = innerW / (endT - startT);
+      const left = cx - innerW / 2;
+
+      const rMax = params.R_INNER + S() * params.R_GAP;
+      const spiralExtent = rMax * 1.15;
+      const sSpiral = (Math.min(W, H) * 0.72) / (2 * spiralExtent);
+
+      function toScreenGraph(p) {
+        return new paper.Point(left + (p.x - startT) * sGraph, cy - (p.y - ctx.yMid) * sGraph);
+      }
+
+      function toScreenSpiral(p) {
+        return new paper.Point(cx + p.x * sSpiral, cy - p.y * sSpiral);
+      }
+
+      return { toScreenGraph, toScreenSpiral, left, innerW };
+    }
+
+    // t -> screen point for any phase; the loops -> spiral leg blends the
+    // two fully projected shapes in screen space
+    function makeMapper(phase, ctx, proj) {
+      if (phase <= 3) {
+        return (t) => proj.toScreenGraph(graphXY(t, phase, ctx));
+      }
+      const u = Math.min(1, phase - 3);
+      return (t) => {
+        const pa = proj.toScreenGraph(loopXY(t, ctx));
+        const pb = proj.toScreenSpiral(spiralXY(t));
+        return pa.multiply(1 - u).add(pb.multiply(u));
+      };
+    }
+
+    // sine extrema within the domain: max at pi/2 + 2pik, min at 3pi/2 + 2pik
+    function periodExtremaT() {
+      const start = t0();
+      const end = t1();
+      const eps = 1e-9;
+      const twoPi = 2 * Math.PI;
+      const extrema = [];
+
+      function collect(base) {
+        let k = Math.floor((start - base) / twoPi);
+        for (let t = base + k * twoPi; t <= end + eps; k++, t = base + k * twoPi) {
+          if (t >= start - eps) extrema.push(t);
+        }
+      }
+
+      collect(Math.PI / 2);
+      collect(3 * Math.PI / 2);
+      return extrema.sort((a, b) => a - b);
+    }
+
+    // ---- morph timing ----
+    // 0 -> 1 -> 2 -> 3 -> 4 -> 3 -> 2 -> 1 -> (0) with holds at each shape
+    const SEQ = [0, 1, 2, 3, 4, 3, 2, 1];
+    const HOLD_FRAC = 0.45;
+
+    function phaseAt(time) {
+      if (params.PAUSE) return params.PHASE;
+      const p = (time % params.CYCLE) / params.CYCLE;
+
+      if (!params.PHASE_MODE) {
+        // continuous: linear ping-pong 0 -> 4 -> 0
+        return p < 0.5 ? PHASE_MAX * 2 * p : PHASE_MAX * 2 * (1 - p);
+      }
+
+      const step = p * SEQ.length;
+      const idx = Math.min(SEQ.length - 1, Math.floor(step));
+      const local = step - idx;
+      const a = SEQ[idx];
+      const b = SEQ[(idx + 1) % SEQ.length];
+      if (local < HOLD_FRAC) return a;
+      return a + (b - a) * easeInOutCubic((local - HOLD_FRAC) / (1 - HOLD_FRAC));
+    }
+
+    // ---- debug panel ----
+    const debugPanel = document.getElementById('debug');
+    const debugInputs = debugPanel.querySelectorAll('[data-param]');
+    const styleInputs = debugPanel.querySelectorAll('[data-style]');
+    const debugOutputs = debugPanel.querySelectorAll('[data-out]');
+    const timelineRuler = document.getElementById('timeline-ruler');
+    const labelEl = document.getElementById('label');
+
+    function readPanelState() {
+      for (const input of debugInputs) {
+        const key = input.dataset.param;
+        params[key] = input.type === 'checkbox' ? input.checked : Number(input.value);
+      }
+      for (const input of styleInputs) {
+        const key = input.dataset.style;
+        if (input.type === 'checkbox') styles[key] = input.checked;
+        else if (input.type === 'color') styles[key] = input.value;
+        else styles[key] = Number(input.value);
+      }
+    }
+
+    function syncDebugInputs() {
+      for (const input of debugInputs) {
+        const key = input.dataset.param;
+        if (input.type === 'checkbox') input.checked = params[key];
+        else input.value = params[key];
+      }
+      for (const input of styleInputs) {
+        const key = input.dataset.style;
+        if (input.type === 'checkbox') input.checked = styles[key];
+        else input.value = styles[key];
+      }
+    }
+
+    function syncDebugOutputs(phase) {
+      for (const out of debugOutputs) {
+        const key = out.dataset.out;
+        if (key in params) {
+          if (key === 'PHASE') out.textContent = phase.toFixed(3);
+          else if (key === 'CYCLE') out.textContent = params.CYCLE.toFixed(1);
+          else out.textContent = params[key].toFixed(2);
+        } else if (key in styles) {
+          const v = styles[key];
+          out.textContent = Number.isInteger(v) ? String(v) : v.toFixed(2);
+        }
+      }
+    }
+
+    for (const input of debugInputs) {
+      input.addEventListener('input', () => {
+        const key = input.dataset.param;
+        params[key] = input.type === 'checkbox' ? input.checked : Number(input.value);
+      });
+    }
+
+    for (const input of styleInputs) {
+      input.addEventListener('input', () => {
+        const key = input.dataset.style;
+        if (input.type === 'checkbox') styles[key] = input.checked;
+        else if (input.type === 'color') styles[key] = input.value;
+        else styles[key] = Number(input.value);
+      });
+    }
+
+    syncDebugInputs();
+
+    // ---- drawer timeline ruler ----
+    let dragIdx = -1;
+    let rulerClickPt = null;
+
+    function fracFromEvent(e) {
+      const rect = timelineRuler.getBoundingClientRect();
+      return clamp01((e.clientX - rect.left) / rect.width);
+    }
+
+    function segmentAtFrac(frac) {
+      for (let k = 0; k < S(); k++) {
+        if (frac >= timeline.dots[k] && frac <= timeline.dots[k + 1]) return k;
+      }
+      return S() - 1;
+    }
+
+    function updateTimelineRulerLayout() {
+      for (let k = 0; k < S(); k++) {
+        const left = `${timeline.dots[k] * 100}%`;
+        const width = `${(timeline.dots[k + 1] - timeline.dots[k]) * 100}%`;
+        const hit = timelineRuler.querySelector(`.timeline-hit[data-seg="${k}"]`);
+        const seg = timelineRuler.querySelector(`.timeline-seg[data-seg="${k}"]`);
+        if (hit) { hit.style.left = left; hit.style.width = width; }
+        if (seg) { seg.style.left = left; seg.style.width = width; }
+      }
+      timelineRuler.querySelectorAll('.timeline-dot').forEach((dot) => {
+        const i = Number(dot.dataset.idx);
+        dot.style.left = `${timeline.dots[i] * 100}%`;
+      });
+    }
+
+    function rebuildTimelineRuler() {
+      timelineRuler.innerHTML = '';
+
+      const lineEl = document.createElement('div');
+      lineEl.className = 'timeline-line';
+
+      const track = document.createElement('div');
+      track.className = 'timeline-track';
+      lineEl.appendChild(track);
+
+      timeline.slopes.forEach((slope, k) => {
+        const hit = document.createElement('div');
+        hit.className = 'timeline-hit';
+        hit.dataset.seg = k;
+        hit.style.left = `${timeline.dots[k] * 100}%`;
+        hit.style.width = `${(timeline.dots[k + 1] - timeline.dots[k]) * 100}%`;
+        lineEl.appendChild(hit);
+      });
+
+      timeline.dots.forEach((frac, i) => {
+        const dot = document.createElement('div');
+        const isEndpoint = i === 0 || i === timeline.dots.length - 1;
+        dot.className = `timeline-dot${isEndpoint ? ' endpoint' : ' interior'}`;
+        dot.style.left = `${frac * 100}%`;
+        dot.dataset.idx = i;
+        if (!isEndpoint) {
+          dot.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            dragIdx = i;
+          });
+        }
+        lineEl.appendChild(dot);
+      });
+
+      timelineRuler.appendChild(lineEl);
+
+      const inputsEl = document.createElement('div');
+      inputsEl.className = 'timeline-inputs';
+
+      timeline.slopes.forEach((slope, k) => {
+        const seg = document.createElement('div');
+        seg.className = 'timeline-seg';
+        seg.dataset.seg = k;
+        seg.style.left = `${timeline.dots[k] * 100}%`;
+        seg.style.width = `${(timeline.dots[k + 1] - timeline.dots[k]) * 100}%`;
+
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.step = '0.01';
+        input.value = slope;
+        input.title = `Segment ${k + 1} slope`;
+        input.addEventListener('input', () => {
+          const v = Number(input.value);
+          if (Number.isFinite(v)) timeline.slopes[k] = v;
+        });
+
+        seg.appendChild(input);
+        inputsEl.appendChild(seg);
+      });
+
+      timelineRuler.appendChild(inputsEl);
+    }
+
+    function addDotInSegment(k) {
+      const mid = (timeline.dots[k] + timeline.dots[k + 1]) / 2;
+      timeline.dots.splice(k + 1, 0, mid);
+      timeline.slopes.splice(k + 1, 0, timeline.slopes[k]);
+      rebuildPaths();
+      rebuildTimelineRuler();
+    }
+
+    timelineRuler.addEventListener('mousedown', (e) => {
+      if (!e.target.classList.contains('timeline-hit')) return;
+      rulerClickPt = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (dragIdx < 0) return;
+      const frac = fracFromEvent(e);
+      const lo = timeline.dots[dragIdx - 1] + MIN_GAP;
+      const hi = timeline.dots[dragIdx + 1] - MIN_GAP;
+      timeline.dots[dragIdx] = Math.min(hi, Math.max(lo, frac));
+      updateTimelineRulerLayout();
+      const dot = timelineRuler.querySelector(`.timeline-dot[data-idx="${dragIdx}"]`);
+      if (dot) dot.classList.add('dragging');
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (dragIdx >= 0) {
+        const dot = timelineRuler.querySelector(`.timeline-dot[data-idx="${dragIdx}"]`);
+        if (dot) dot.classList.remove('dragging');
+        dragIdx = -1;
+        return;
+      }
+      if (!rulerClickPt) return;
+      const moved = Math.hypot(e.clientX - rulerClickPt.x, e.clientY - rulerClickPt.y);
+      rulerClickPt = null;
+      if (moved > 4) return;
+
+      const lineEl = timelineRuler.querySelector('.timeline-line');
+      const rect = lineEl.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right ||
+          e.clientY < rect.top || e.clientY > rect.bottom) return;
+
+      addDotInSegment(segmentAtFrac(fracFromEvent(e)));
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target.tagName === 'INPUT') return;
+
+      if (event.key === 'd' || event.key === 'D') {
+        const visible = debugPanel.classList.toggle('visible');
+        debugPanel.setAttribute('aria-hidden', visible ? 'false' : 'true');
+        return;
+      }
+
+      if (event.key === 'p' || event.key === 'P') {
+        params.PAUSE = !params.PAUSE;
+      }
+    });
+
+    // ---- build Paper.js items ----
+    const gridLayer = new paper.Layer();
+    gridLayer.activate();
+    let gridLines = [];
+
+    function rebuildGrid() {
+      for (const line of gridLines) line.remove();
+      gridLines = [];
+      for (let i = 0; i < styles.GRID_COUNT; i++) {
+        gridLines.push(new paper.Path.Line(new paper.Point(0, 0), new paper.Point(1, 0)));
+      }
+    }
+
+    rebuildGrid();
+
+    const mainLayer = new paper.Layer();
+    mainLayer.activate();
+
+    const glowPath = new paper.Path();
+    glowPath.strokeCap = 'round';
+    glowPath.strokeJoin = 'round';
+    glowPath.blendMode = 'screen';
+
+    const linePath = new paper.Path();
+    linePath.strokeCap = 'round';
+    linePath.strokeJoin = 'round';
+
+    let sampleCount = 0;
+
+    function rebuildPaths() {
+      sampleCount = S() * PER_SEG;
+      linePath.removeSegments();
+      glowPath.removeSegments();
+      for (let i = 0; i <= sampleCount; i++) {
+        linePath.add(new paper.Point(0, 0));
+        glowPath.add(new paper.Point(0, 0));
+      }
+    }
+
+    rebuildPaths();
+
+    let dotA = null;
+    let dotB = null;
+    let extremaDotPool = [];
+    let lastDotSize = styles.DOT_SIZE;
+
+    function makeDot() {
+      const c = new paper.Path.Circle(new paper.Point(0, 0), styles.DOT_SIZE);
+      mainLayer.addChild(c);
+      return c;
+    }
+
+    dotA = makeDot();
+    dotB = makeDot();
+
+    function resizeDots() {
+      if (styles.DOT_SIZE === lastDotSize) return;
+      lastDotSize = styles.DOT_SIZE;
+      const posA = dotA.position;
+      const posB = dotB.position;
+      dotA.remove();
+      dotB.remove();
+      dotA = makeDot();
+      dotB = makeDot();
+      dotA.position = posA;
+      dotB.position = posB;
+      for (const d of extremaDotPool) d.remove();
+      extremaDotPool = [];
+    }
+
+    // ---- labels ----
+    const labelSpans = [
+      document.querySelector('#label .p0'),
+      document.querySelector('#label .p1'),
+      document.querySelector('#label .p2'),
+      document.querySelector('#label .p3'),
+      document.querySelector('#label .p4'),
+    ];
+
+    function labelWeight(phase, peak) {
+      return Math.max(0, 1 - Math.abs(phase - peak));
+    }
+
+    // ---- styles ----
+    let lastGridCount = styles.GRID_COUNT;
+
+    function applyStyles() {
+      readPanelState();
+
+      document.body.style.background = styles.BG;
+      paper.view.element.style.background = styles.BG;
+
+      if (styles.GRID_COUNT !== lastGridCount) {
+        rebuildGrid();
+        lastGridCount = styles.GRID_COUNT;
+      }
+
+      labelEl.style.display = styles.LABELS_ENABLED ? 'block' : 'none';
+      labelEl.style.color = styles.LABEL_COLOR;
+      labelEl.style.opacity = styles.LABEL_OPACITY;
+
+      const gridColor = hexToPaperColor(styles.GRID_COLOR, styles.GRID_OPACITY);
+      gridLayer.visible = styles.GRID_ENABLED && styles.GRID_COUNT > 0;
+      for (const line of gridLines) {
+        line.strokeColor = gridColor;
+        line.strokeWidth = 1;
+      }
+
+      glowPath.visible = styles.GLOW_ENABLED && styles.GLOW_WIDTH > 0 && styles.GLOW_OPACITY > 0;
+      glowPath.blendMode = isDarkHex(styles.BG) ? 'screen' : 'normal';
+      glowPath.strokeColor = hexToPaperColor(styles.GLOW_COLOR, styles.GLOW_OPACITY);
+      glowPath.strokeWidth = styles.GLOW_WIDTH;
+
+      linePath.strokeColor = hexToPaperColor(styles.LINE_COLOR, styles.LINE_OPACITY);
+      linePath.strokeWidth = styles.LINE_WIDTH;
+
+      resizeDots();
+    }
+
+    function updateExtremaDots(mapper) {
+      const dotFill = hexToPaperColor(styles.DOT_COLOR, styles.DOT_OPACITY);
+      const show = styles.PERIOD_EXTREMA_DOTS && styles.DOT_SIZE > 0;
+      const extrema = show ? periodExtremaT() : [];
+
+      while (extremaDotPool.length < extrema.length) extremaDotPool.push(makeDot());
+
+      for (let i = 0; i < extremaDotPool.length; i++) {
+        const dot = extremaDotPool[i];
+        if (i < extrema.length) {
+          dot.position = mapper(extrema[i]);
+          dot.visible = true;
+          dot.fillColor = dotFill;
+        } else {
+          dot.visible = false;
+        }
+      }
+    }
+
+    // ---- main loop ----
+    let elapsed = 0;
+
+    paper.view.onFrame = function (event) {
+      if (!params.PAUSE) elapsed += event.delta;
+      const phase = phaseAt(elapsed);
+
+      if (!params.PAUSE) params.PHASE = phase;
+
+      for (let i = 0; i < labelSpans.length; i++) {
+        labelSpans[i].style.opacity = labelWeight(phase, i);
+      }
+      syncDebugOutputs(phase);
+      applyStyles();
+
+      const W = paper.view.size.width;
+      const H = paper.view.size.height;
+      const startT = t0();
+      const endT = t1();
+      const ctx = buildCtx();
+      const proj = makeProjector(W, H, ctx);
+      const mapper = makeMapper(phase, ctx, proj);
+
+      // grid
+      const gridSpacing = styles.GRID_COUNT > 0 ? H / (styles.GRID_COUNT + 1) : H;
+      for (let i = 0; i < gridLines.length; i++) {
+        const yy = gridSpacing * (i + 1);
+        gridLines[i].firstSegment.point = new paper.Point(0, yy);
+        gridLines[i].lastSegment.point = new paper.Point(W, yy);
+      }
+
+      // curve
+      for (let i = 0; i <= sampleCount; i++) {
+        const t = startT + (i / sampleCount) * (endT - startT);
+        const pt = mapper(t);
+        linePath.segments[i].point = pt;
+        glowPath.segments[i].point = pt;
+      }
+
+      if (styles.SMOOTH) {
+        linePath.smooth({ type: 'catmull-rom', factor: 0.5 });
+        glowPath.smooth({ type: 'catmull-rom', factor: 0.5 });
+      } else {
+        linePath.clearHandles();
+        glowPath.clearHandles();
+      }
+
+      const dotFill = hexToPaperColor(styles.DOT_COLOR, styles.DOT_OPACITY);
+      const showDots = styles.DOTS_ENABLED && styles.DOT_SIZE > 0;
+      dotA.position = linePath.firstSegment.point;
+      dotB.position = linePath.lastSegment.point;
+      dotA.visible = showDots;
+      dotB.visible = showDots;
+      dotA.fillColor = dotFill;
+      dotB.fillColor = dotFill;
+
+      updateExtremaDots(mapper);
+
+      glowPath.sendToBack();
+      linePath.bringToFront();
+      for (const dot of extremaDotPool) if (dot.visible) dot.bringToFront();
+      dotA.bringToFront();
+      dotB.bringToFront();
+    };
+
+    rebuildTimelineRuler();
+  </script>
+</body>
+</html>

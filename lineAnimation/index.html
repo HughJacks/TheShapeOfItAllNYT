@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orthographic Line</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #111;
+      overflow: hidden;
+      font-family: 'Courier New', monospace;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #label {
+      position: fixed;
+      top: 32px;
+      left: 40px;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: #fff;
+      opacity: 0.55;
+      text-transform: uppercase;
+      pointer-events: none;
+      transition: none;
+    }
+
+    #label span {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #label .front {
+      opacity: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="label">
+    <span class="top">Top View</span>
+    <span class="front">Front View</span>
+  </div>
+
+  <canvas id="c"></canvas>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.17/paper-full.min.js"></script>
+  <script>
+    paper.setup(document.getElementById('c'));
+
+    const N = 38;
+
+    // --- smooth random walk for Y offsets ---
+    function buildPoints() {
+      const pts = [];
+      let y = 0;
+      for (let i = 0; i <= N; i++) {
+        const x = i / N;
+        pts.push({ x, y, z: 0 });
+        y += (Math.random() - 0.5) * 0.35;
+      }
+      // normalise so first and last y = 0 (line starts and ends on the baseline)
+      const first = pts[0].y;
+      const last  = pts[N].y;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        pts[i].y -= first + (last - first) * t;
+      }
+      // scale so max deviation is 1
+      let maxAbs = 0;
+      for (const p of pts) maxAbs = Math.max(maxAbs, Math.abs(p.y));
+      if (maxAbs > 0) for (const p of pts) p.y /= maxAbs;
+      return pts;
+    }
+
+    const world = buildPoints();
+
+    // ---- build Paper.js items ----
+
+    // Background grid (horizontal rules)
+    const gridLayer = new paper.Layer();
+    gridLayer.activate();
+    const gridLines = [];
+    const GRID_COUNT = 9;
+    for (let i = 0; i < GRID_COUNT; i++) {
+      const line = new paper.Path.Line(
+        new paper.Point(0, 0),
+        new paper.Point(1, 0)
+      );
+      line.strokeColor = new paper.Color(1, 1, 1, 0.04);
+      line.strokeWidth = 1;
+      gridLines.push(line);
+    }
+
+    const mainLayer = new paper.Layer();
+    mainLayer.activate();
+
+    // Glow path (blurred duplicate drawn first)
+    const glowPath = new paper.Path();
+    glowPath.strokeColor = new paper.Color(1, 1, 1, 0.18);
+    glowPath.strokeWidth = 14;
+    glowPath.strokeCap = 'round';
+    glowPath.strokeJoin = 'round';
+    glowPath.blendMode = 'screen';
+
+    // Main line path
+    const linePath = new paper.Path();
+    linePath.strokeColor = new paper.Color(0.95, 0.95, 0.92, 1);
+    linePath.strokeWidth = 1.5;
+    linePath.strokeCap = 'round';
+    linePath.strokeJoin = 'round';
+
+    // End-point markers
+    const dotA = new paper.Path.Circle(new paper.Point(0, 0), 4);
+    dotA.fillColor = new paper.Color(1, 1, 1, 0.85);
+
+    const dotB = new paper.Path.Circle(new paper.Point(0, 0), 4);
+    dotB.fillColor = new paper.Color(1, 1, 1, 0.85);
+
+    // Populate initial segments
+    for (let i = 0; i <= N; i++) {
+      linePath.add(new paper.Point(0, 0));
+      glowPath.add(new paper.Point(0, 0));
+    }
+
+    // ---- rotation state ----
+    // Continuous rotation around the line's horizontal axis.
+    // sin(angle) drives Y displacement: 0 = flat (top), ±1 = full front view.
+    // One full rotation every ~5 seconds.
+    const ROT_SPEED = (2 * Math.PI) / 5; // radians per second
+    let   angle     = 0;
+
+    const labelTop   = document.querySelector('#label .top');
+    const labelFront = document.querySelector('#label .front');
+
+    // ---- main loop ----
+    paper.view.onFrame = function(event) {
+      angle += event.delta * ROT_SPEED;
+
+      const sinA   = Math.sin(angle);
+      const absSin = Math.abs(sinA);
+
+      // label: fully "front" when |sin|=1, fully "top" when |sin|=0
+      labelTop.style.opacity   = 1 - absSin;
+      labelFront.style.opacity = absSin;
+
+      const W     = paper.view.size.width;
+      const H     = paper.view.size.height;
+      const cx    = W / 2;
+      const cy    = H / 2;
+      const scale = W * 0.72;
+      const amp   = H * 0.28;
+
+      // update grid
+      const gridSpacing = H / (GRID_COUNT + 1);
+      for (let i = 0; i < GRID_COUNT; i++) {
+        const yy = gridSpacing * (i + 1);
+        gridLines[i].firstSegment.point = new paper.Point(0, yy);
+        gridLines[i].lastSegment.point  = new paper.Point(W, yy);
+      }
+
+      // recompute path points: X is always even, Y scales with sin(angle)
+      for (let i = 0; i <= N; i++) {
+        const p  = world[i];
+        const sx = cx + (p.x - 0.5) * scale;
+        const sy = cy - p.y * sinA * amp;
+        const pt = new paper.Point(sx, sy);
+        linePath.segments[i].point = pt;
+        glowPath.segments[i].point = pt;
+      }
+
+      // smooth into bezier curves, preserving endpoint tangents
+      linePath.smooth({ type: 'catmull-rom', factor: 0.5 });
+      glowPath.smooth({ type: 'catmull-rom', factor: 0.5 });
+
+      // update end dots
+      dotA.position = linePath.firstSegment.point;
+      dotB.position = linePath.lastSegment.point;
+    };
+  </script>
+</body>
+</html>
